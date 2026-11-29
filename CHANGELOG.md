@@ -2,6 +2,11 @@
 
 Notable changes to Orbrun, newest first.
 
+## 0.3.6 — 2026-11-29
+
+- Fountains, statues and altars stay upright when a monster stands on them.
+- See how gear and skills change your spell failure on gamepad and touch.
+
 ## 0.3.5 — 2026-11-08
 
 - Add Hold RB key to gamepad to Reach with a primary attack.
