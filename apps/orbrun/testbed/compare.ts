@@ -124,7 +124,8 @@ function populate(scene: Scene) {
   door.feature = { type: 'door', state: 'open' }
   door.stance = 'upright'
   door.label = 'open door'
-  // a fixture something stands on lies flat (occupiedFeatures): a gravestone under an item
+  // an upright feature built into the level lies flat under what stands on it (occupiedFeatures): a gravestone
+  // that is not freestanding, as the room's own is, under an item
   const grave = cell(12, 7) as SceneCell
   grave.featureTile = T.gravestone
   grave.feature = { type: 'other', name: 'gravestone' }

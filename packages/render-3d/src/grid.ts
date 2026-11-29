@@ -6,7 +6,7 @@ import { bodyRect, insetFootprint, type BodyRect, type CellClass, type ClassAt, 
  * per cell over the scene's bounds grown by one (so the void columns bordering
  * known space exist), the cell objects by index, and what the footprint rule
  * needs beside the cells: the doors hanging in a doorway, and the
- * upright features something stands on, which lie flat.
+ * upright features that lie flat under what stands on them.
  *
  * The footprints themselves are memoised by neighbourhood (`footprintAt`): a
  * cell's body and faces depend on the floor/solid pattern of the twenty cells
@@ -42,7 +42,7 @@ export class LevelGrid {
   readonly cells: (SceneCell | undefined)[]
   /** The doors hanging in a doorway, open or closed, and the heading each stands at (`framedDoors`). */
   readonly framed: Map<CellKey, number>
-  /** The cells whose upright feature something stands on (`occupiedFeatures`). */
+  /** The cells whose upright feature lies flat under what stands on it (`occupiedFeatures`). */
   readonly occupied: Set<CellKey>
   readonly classAt: ClassAt
 
@@ -171,29 +171,33 @@ export function framedDoors(scene: Scene): Map<CellKey, number> {
 }
 
 /**
- * The cells with an upright feature that something stands on. A board in
- * such a cell is a board through whoever stands there, so those features lie
- * back down on the floor instead, and what the player sees is 2D's own order,
- * the feature under the actor. Clouds and things in flight pass over a cell
- * rather than stand on it, and leave its feature standing. A door in its
- * doorway (`framed`) stays up: whoever is on it stands in its open middle,
- * between the jambs, the player too. The cell underfoot counts for any other
- * feature: the camera sits in the middle of that sprite.
+ * The cells with an upright feature that lies back down on the floor for what
+ * stands on it. A staircase's steps (or a gate's board) and whoever stands on
+ * them are in the same place, and the steps and their black outline run right
+ * through a monster, so the feature lies under the actor, as 2D draws it. A
+ * thing that stands on the dungeon (`SceneCell.freestanding`: a fountain, a
+ * statue, an altar) keeps standing: its board stands `FIXTURE_BACK` behind
+ * whoever is there, so a rat on a fountain stands in front of the fountain.
+ * Clouds and things in flight pass over a cell rather than stand on it, and
+ * leave its feature standing. A door in its doorway (`framed`) stays up:
+ * whoever is on it stands in its open middle, between the jambs, the player
+ * too. The cell underfoot counts for any feature: the camera sits in the
+ * middle of that sprite.
  */
 export function occupiedFeatures(scene: Scene, framed?: ReadonlyMap<CellKey, number>): Set<CellKey> {
   const out = new Set<CellKey>()
   const upright = (k: CellKey) => {
     const c = scene.cells.get(k)
-    return c?.stance === 'upright' && c.featureTile !== undefined
+    return c?.stance === 'upright' && c.featureTile !== undefined && !framed?.has(k)
   }
   for (const b of scene.billboards) {
     if (b.kind === 'cloud' || b.kind === 'projectile') continue
     const k = cellKey(b.x, b.y)
-    if (upright(k) && !framed?.has(k)) out.add(k)
+    if (upright(k) && !scene.cells.get(k)?.freestanding) out.add(k)
   }
   if (scene.playerOnLevel) {
     const k = cellKey(scene.player.x, scene.player.y)
-    if (upright(k) && !framed?.has(k)) out.add(k)
+    if (upright(k)) out.add(k)
   }
   return out
 }

@@ -1910,6 +1910,12 @@ export class Overlays {
       foot.addEventListener('click', send)
       items.push({ label, el: foot, activate: send, row: row++, id: 'pane' })
     }
+    /** The pane names behind the key that cycles them, in cyan, as the official templates print them; the current one bright. */
+    const paneFooter = (names: string[], cur: number, extra = '') => {
+      const foot = h('div', { class: 'footer', html: '[<b class="fg3">!</b>]:&nbsp;' + names.map((n, i) => (i === cur ? `<b class="fg15">${n}</b>` : n)).join(' | ') + extra })
+      el.append(foot)
+      return foot
+    }
     /**
      * A describe popup's scrolling body. The server marks where the spell list
      * belongs with SPELLSET_PLACEHOLDER (official _fmt_spellset_html), so the
@@ -1956,6 +1962,18 @@ export class Overlays {
       case 'describe-generic': {
         header(str('title'), (d.tiles as TileRef[]) || (d.tile as TileRef | undefined))
         describeBody(str('body') + (p.type === 'describe-generic' ? str('footer') : ''), spellsOf(d.spellset), true)
+        // crawl's "(press '!' for details)" on gear that changes spell failure (and, on trunk, on a skill's
+        // description) turns the body to the spells' rates and back (describe.cc describe_item_popup and
+        // show_description, the body arriving as describe-spell-success); the official client leaves it to the
+        // keyboard, so here it is a pane switch like a monster's, for the pad and touch too
+        if (p.type !== 'describe-cards') {
+          const text = formattedStringToText(str('body'))
+          const onRates = /^\s*If you [^,\n]+ this (item|skill), your spell failure would/.test(text)
+          if (onRates || text.includes("press '!' for details")) {
+            const names = ['Description', 'Spell failure']
+            paneAction('!', names, paneFooter(names, onRates ? 1 : 0))
+          }
+        }
         actions(str('actions'))
         break
       }
@@ -2013,12 +2031,8 @@ export class Overlays {
           actions(str('actions'))
           break
         }
-        // official templates: the pane names sit behind the key that cycles them, in cyan
-        const foot = '[<b class="fg3">!</b>]:&nbsp;' + names.map((n, i) => (i === cur ? `<b class="fg15">${n}</b>` : n)).join(' | ')
-        const footEl = h('div', { class: 'footer', html: foot + prompt })
-        el.append(footEl)
         // '!' cycles panes (ui-layouts.js)
-        paneAction('!', names, footEl)
+        paneAction('!', names, paneFooter(names, cur, prompt))
         actions(str('actions'))
         break
       }

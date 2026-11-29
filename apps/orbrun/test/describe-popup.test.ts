@@ -106,6 +106,40 @@ describe('describe popup', () => {
     expect(ov.popupActions()).toEqual([{ key: '!', label: 'Description | Status | Quote' }])
   })
 
+  it("offers gear's spell failure details as a pane switch on `!`, on both panes (describe.cc describe_item_popup)", () => {
+    const { ov, st, host, sent } = setup()
+    const desc = 'A full suit of solid metal plate.\n\nYour spell failure would worsen by up to 90% (press \'!\' for details).'
+    reduce(st, { msg: 'ui-push', type: 'describe-item', title: 'a plate armour', body: desc, actions: '(w)ear, (d)rop' })
+    ov.update(st)
+    const text = () => (host.querySelector('.popup .footer') as HTMLElement | null)?.textContent?.replace(/\u00a0/g, ' ')
+    expect(text()).toBe('[!]: Description | Spell failure')
+    expect(ov.popupActions()).toEqual([{ key: '!', label: 'Description | Spell failure' }, { key: 'w', label: '(w)ear' }, { key: 'd', label: '(d)rop' }])
+    ;(host.querySelector('.popup .footer') as HTMLElement).click()
+    expect(sent.at(-1)).toMatchObject({ msg: 'input', text: '!' })
+    // the rates are up: the switch stays, and turns back
+    reduce(st, { msg: 'ui-state', type: 'describe-spell-success', body: '<lightgrey>If you equipped this item, your spell failure would worsen:\n<magenta>Magic Dart                       10%-> 100%<lightgrey>\n' })
+    ov.update(st)
+    expect(text()).toBe('[!]: Description | Spell failure')
+    expect(host.querySelector('.popup .footer .fg15')?.textContent).toBe('Spell failure')
+  })
+
+  it("offers a skill's spell failure details the same way, on trunk (describe.cc show_description)", () => {
+    const { ov, st, host } = setup()
+    reduce(st, { msg: 'ui-push', type: 'describe-generic', title: 'Conjurations', body: 'Conjurations.\nWith your current stats and equipment, training it would improve your spell failure by up to 4% (press \'!\' for details).' })
+    ov.update(st)
+    expect(ov.popupActions()).toEqual([{ key: '!', label: 'Description | Spell failure' }])
+    reduce(st, { msg: 'ui-state', type: 'describe-spell-success', body: 'If you trained 1 level of this skill, your spell failure would improve:\nMagic Dart  10%-> 6%\n' })
+    ov.update(st)
+    expect(host.querySelector('.popup .footer .fg15')?.textContent).toBe('Spell failure')
+  })
+
+  it('offers no spell failure switch on gear that changes none', () => {
+    const { ov, st, host } = setup()
+    reduce(st, { msg: 'ui-push', type: 'describe-item', title: 'a robe', body: 'A robe.', actions: '(w)ear' })
+    ov.update(st)
+    expect(host.querySelector('.popup .footer')).toBeNull()
+  })
+
   it("holds the spell description's Level line together, as format_spell_html does", () => {
     const { ov, st, host } = setup()
     reduce(st, { msg: 'ui-push', type: 'describe-spell', title: 'Fireball', desc: 'A ball of fire.\n\nLevel: 5        School: Conjurations\n\nIt burns.' })

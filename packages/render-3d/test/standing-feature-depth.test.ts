@@ -5,8 +5,8 @@ import { cellKey, emptyScene, type Billboard, type Scene, type TileRect } from '
 
 const RECT: TileRect = { atlas: 'main', sx: 0, sy: 0, w: 32, h: 32, ox: 0, oy: 0, cell: 32 }
 
-/** A 3x3 room, the middle row floor, an upright staircase on (2, 1) with `on` standing on it. */
-function stairsUnder(on: Billboard[]): Scene {
+/** A 3x3 room, the middle row floor, an upright staircase (or `fountain`) on (2, 1) with `on` standing on it. */
+function stairsUnder(on: Billboard[], fountain = false): Scene {
   const s = emptyScene()
   s.playerOnLevel = true
   s.player = { x: 1, y: 1 }
@@ -25,6 +25,7 @@ function stairsUnder(on: Billboard[]): Scene {
         wallTile: floor ? undefined : 1,
         featureTile: stairs ? 5 : undefined,
         stance: stairs ? 'upright' : undefined,
+        freestanding: (stairs && fountain) || undefined,
       })
     }
   }
@@ -55,6 +56,27 @@ describe('an upright feature and what stands on it', () => {
     expect(build(stairsUnder([monster])).fixtures).toHaveLength(0)
     // and the cell knows it: the level's own mesh draws the feature as a decal on the floor instead
     expect([...new LevelGrid(stairsUnder([monster])).occupied]).toEqual([cellKey(2, 1)])
+  })
+
+  /**
+   * A fountain, a statue or an altar stands on the dungeon, and keeps
+   * standing under a monster: the monster stands in front of it, its whole
+   * block clear of the feature's board, rather than the fountain lying down.
+   */
+  it('keeps a freestanding feature standing behind a monster on it', () => {
+    const { fixtures, crowd } = build(stairsUnder([monster], true))
+    expect(fixtures).toHaveLength(1)
+    expect(new LevelGrid(stairsUnder([monster], true)).occupied.size).toBe(0)
+    const [feature] = fixtures
+    const [rat] = crowd
+    expect(feature.anchor).toEqual(rat.anchor)
+    expect(feature.z[0]).toBeLessThanOrEqual(rat.z[0] - BB_DEPTH * rat.misc[2])
+  })
+
+  it('lays a freestanding feature flat underfoot all the same', () => {
+    const s = stairsUnder([], true)
+    s.player = { x: 2, y: 1 }
+    expect([...new LevelGrid(s).occupied]).toEqual([cellKey(2, 1)])
   })
 
   /**
