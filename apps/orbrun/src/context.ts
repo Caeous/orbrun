@@ -210,6 +210,14 @@ export interface Context {
   /** the level map's cursor stands on the centre of a travel exclusion: the map's Exclude takes it off */
   mapCursorExcluded?: boolean
   /**
+   * On an exclusion's centre, what it is: `wide` reaches past its cell (Exclude shrinks it to the one tile),
+   * `tile` is that cell alone and `gate` a door's (Exclude takes either off). The server sends no radius:
+   * an excluded neighbour is the sign of a wide one.
+   */
+  mapCursorExclusion?: 'wide' | 'tile' | 'gate'
+  /** some travel exclusion is marked on the level the map shows: on the player, Exclude clears them all */
+  levelExcluded?: boolean
+  /**
    * Character creation's way back, as the screen offers it (newgame.cc): the
    * weapon screen's "return to character choice" on Backspace, or a species or
    * background screen's "Space - Change species" once the other is chosen,
@@ -814,7 +822,16 @@ export function deriveContext(state: GameState, scene: Scene, cam: Camera, layer
     // the map's own cursor (tileweb.cc load_dungeon: CURSOR_MAP), not the mouse's
     const c = state.cursors[2] ?? state.cursors[0]
     ctx.mapCursorHome = !c || (c.x === scene.player.x && c.y === scene.player.y)
-    ctx.mapCursorExcluded = !!c && !!getCell(scene, c.x, c.y)?.flags.excludeRoot
+    const cell = c ? getCell(scene, c.x, c.y) : undefined
+    ctx.mapCursorExcluded = !!cell?.flags.excludeRoot
+    if (c && cell?.flags.excludeRoot) {
+      const wide = [-1, 0, 1].some((dx) => [-1, 0, 1].some((dy) => (dx || dy) && !!getCell(scene, c.x + dx, c.y + dy)?.flags.excluded))
+      ctx.mapCursorExclusion = cell.kind === 'door' || cell.feature?.type === 'door' ? 'gate' : wide ? 'wide' : 'tile'
+    }
+    for (const cl of scene.cells.values()) if (cl.flags.excludeRoot) {
+      ctx.levelExcluded = true
+      break
+    }
   }
   if (mode === 'targeting') {
     // directn.cc: a fire's aim prints "Q - select action" in its hint; a spell's does not, and cycles nothing

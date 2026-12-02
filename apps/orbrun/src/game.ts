@@ -9,6 +9,7 @@ import { escapeHtml, h, onDprChange } from './dom'
 import type { Session } from './session'
 import { CameraController } from './camera'
 import { deriveContext, deriveMode, type Context, type Mode } from './context'
+import { ForceCast } from './force-cast'
 import { CONTINUE, HOLD_MS, LEVEL_MAP, barLabels, buttonAction, contextualLabel, armsTapOrHold, holdAction, resolve, screenKey, touchExtraAction, touchLabels, typedInLog, type TouchLabel, type Action, type BindingLabel, type CommandCategory, type RelDir } from './bindings'
 import type { CommandMenu } from './command-menu'
 import { ORBIT_WINDOW_MS, Runner, type LastStep } from './runner'
@@ -307,6 +308,8 @@ export class GameScreen {
   private spellBook: SpellBook
   /** the spell bar's taps: the first arms, the second spends */
   private spellBar: SpellBar
+  /** the spell crawl refused for want of a target, offered again with `Z` on pad and touch (force-cast.ts) */
+  private forceCast = new ForceCast()
   /** when the last message went to the server, and the last came from it, for the spell list's look to wait for a still moment */
   private lastSent = 0
   private lastHeard = 0
@@ -458,6 +461,7 @@ export class GameScreen {
           this.trackHop()
           this.trackActions(performance.now(), false)
           if (e.msg.msg === 'input_mode') this.payOwedTurn()
+          this.offerForceCast()
           // a new game on the same version reuses the loaded gamedata, so no
           // `gamedata` event follows: only wait when the session is fetching
           if (e.msg.msg === 'game_client' || e.msg.msg === 'go_lobby') {
@@ -466,6 +470,7 @@ export class GameScreen {
           }
         } else if (e.type === 'sent') {
           this.lastSent = performance.now()
+          this.forceCast.sent(e.msg, this.session.state)
         } else if (e.type === 'gamedata') {
           if (e.status === 'ready') {
             this.hideLoading()
@@ -2396,6 +2401,20 @@ export class GameScreen {
   private faceBillboard(b: Billboard) {
     this.cam.faceCell(this.session.scene, b.x, b.y)
     this.needsRender = true
+  }
+
+  /**
+   * crawl refused a spell with no target in range and said `Z` casts it
+   * anyway: a pad or a finger has no `Z`, so ask. The keyboard has, and
+   * crawl's line already says so.
+   */
+  private offerForceCast() {
+    const spell = this.forceCast.refused(this.session.state)
+    if (!spell || this.lastInput === 'keyboard' || this.session.watching) return
+    const label = spell.name ? `Cast ${spell.name} anyway` : 'Cast anyway'
+    this.overlays.showChoices('No target in range', [
+      { label, tile: 'CMD_CAST_SPELL', run: () => this.runner.execute({ kind: 'keys', label, seq: [{ text: 'Z' }, { text: spell.letter, await: 'prompt' }] }) },
+    ])
   }
 
   private uiOp(op: string, arg?: number, category?: CommandCategory, section?: string) {

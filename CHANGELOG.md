@@ -2,6 +2,13 @@
 
 Notable changes to Orbrun, newest first.
 
+## 0.3.7 — 2026-12-02
+
+- Exclude a single tile, or clear every exclusion, from the level map.
+- Cast a spell anyway when nothing is in range, on gamepad and touch.
+- Open and close a door while standing on items.
+- Ascend and descend on every branch's stairs, like the Shoals'.
+
 ## 0.3.6 — 2026-11-29
 
 - Fountains, statues and altars stay upright when a monster stands on them.
