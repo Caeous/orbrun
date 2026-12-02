@@ -1660,10 +1660,34 @@ export function actionLabel(a: Action, ctx: Context, button?: Button): string {
   return ''
 }
 
-/** Whether A must ask which of two underfoot interactions the player intends. */
+/** Features A uses underfoot (stairs, a shop, an altar...), ahead of any pile lying on them. */
+const UNDERFOOT_FEATURES = ['stairs', 'hatch', 'portal', 'shop', 'transporter', 'altar']
+
+/** The pile underfoot A would pick up when nothing else there takes it, in the server's words, or null. */
+function pileUnderfoot(ctx: Context): string | null {
+  const u = ctx.under
+  if (u.kind === 'item') return u.label
+  if (u.kind === 'feature' && u.items && !UNDERFOOT_FEATURES.includes(u.feature.type)) return u.items
+  return null
+}
+
+/** What A does to the door ahead, or null with none. */
+function doorAhead(ctx: Context): string | null {
+  const a = ctx.ahead
+  if (a.kind === 'door-closed') return 'Open door'
+  if (a.kind === 'feature' && a.feature.type === 'door' && a.feature.state === 'open') return 'Close door'
+  return null
+}
+
+/**
+ * Whether A must ask which of two interactions the player intends: a feature
+ * underfoot and the items on it, or the items underfoot and the door ahead
+ * (standing on a pile beside a door, A would otherwise only ever pick up).
+ */
 export function hasInteractionChoice(ctx: Context): boolean {
   const u = ctx.under
-  return u.kind === 'feature' && !!u.items && ['stairs', 'hatch', 'portal', 'shop', 'transporter', 'altar'].includes(u.feature.type)
+  if (u.kind === 'feature' && !!u.items && UNDERFOOT_FEATURES.includes(u.feature.type)) return true
+  return !!pileUnderfoot(ctx) && !!doorAhead(ctx)
 }
 
 /** A contextual A with nothing to act on: the tap does nothing. */
@@ -1693,7 +1717,7 @@ export function contextualLabel(ctx: Context, alt = false): string {
   const a = ctx.ahead
   const u = ctx.under
   // underfoot the server named the pile ("You see here a +0 halberd."), so the prompt is that name, in the log's own words and colours
-  if (alt) return u.kind === 'feature' && u.items ? u.items : NO_ACTION
+  if (alt) return u.kind === 'feature' && u.items ? u.items : u.kind === 'item' ? u.label : NO_ACTION
   if (u.kind === 'feature') {
     const f = u.feature
     // the D:1 start square is the way out: `<` there asks "Are you sure you want to leave the Dungeon?
@@ -1705,10 +1729,12 @@ export function contextualLabel(ctx: Context, alt = false): string {
     if (f.type === 'shop') return sentenceCase(u.label)
     if (f.type === 'altar') return 'Altar'
   }
+  const door = doorAhead(ctx)
+  // a pile underfoot beside a door: the door is A's own action, the pile the chooser's other (hasInteractionChoice)
+  if (door && pileUnderfoot(ctx)) return door
   if (u.kind === 'item') return u.label
   if (u.kind === 'feature' && u.items) return u.items
-  if (a.kind === 'door-closed') return 'Open door'
-  if (a.kind === 'feature' && a.feature.type === 'door' && a.feature.state === 'open') return 'Close door'
+  if (door) return door
   // items ahead get no prompt: crawl picks up from the cell you stand on, and the player learns to step onto them
   return NO_ACTION
 }

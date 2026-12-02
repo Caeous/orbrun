@@ -468,6 +468,17 @@ describe('direct command controls', () => {
     expect(contextualLabel(ctx({ ahead: { kind: 'item', label: 'items' } }))).toBe(NO_ACTION)
     expect(contextualLabel(ctx({ under: { kind: 'item', label: 'a +0 halberd' } }))).toBe('a +0 halberd')
   })
+  it('on a pile beside a door, A asks: the door, or pick up', () => {
+    const under = { kind: 'item', label: 'a +0 halberd' } as const
+    const shut = ctx({ under, ahead: { kind: 'door-closed', label: 'door' } })
+    expect(actionLabel({ kind: 'contextual' }, shut)).toBe('Interact')
+    expect(contextualLabel(shut)).toBe('Open door')
+    expect(contextualLabel(shut, true)).toBe('a +0 halberd')
+    const open = ctx({ under, ahead: { kind: 'feature', feature: { type: 'door', state: 'open' }, label: 'open door' } })
+    expect(contextualLabel(open)).toBe('Close door')
+    // stairs under the pile keep their own chooser: the door is not asked about
+    expect(contextualLabel(ctx({ under: { ...stairsDown, items: 'a +0 mace' }, ahead: { kind: 'door-closed', label: 'door' } }))).toBe('Descend')
+  })
   it('Start is Enter only where Enter is not A: a menu of marks with a mark, and macro capture', () => {
     // everywhere else the keyboard's Enter is A (screenKey), and a Start beside it would say the same thing twice
     for (const mode of ['menu', 'popup', 'prompt', 'yesno', 'crt', 'newgame', 'dialog', 'targeting', 'levelmap', 'more'] as const) {

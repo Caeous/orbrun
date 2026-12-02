@@ -637,7 +637,7 @@ export class Runner {
     }
     // Explicit pickup from the interaction chooser.
     if (alt) {
-      if (ctx.under.kind === 'feature' && ctx.under.items) this.send(cm.input(','))
+      if ((ctx.under.kind === 'feature' && ctx.under.items) || ctx.under.kind === 'item') this.send(cm.input(','))
       return
     }
     const a = ctx.ahead
@@ -651,7 +651,9 @@ export class Runner {
       // altars: DCSS 0.29+ converts with '>' (there is no pray command)
       if (f.type === 'portal' || f.type === 'shop' || f.type === 'transporter' || f.type === 'altar') return this.send(cm.input('>'))
     }
-    if (u.kind === 'item' || (u.kind === 'feature' && u.items)) return this.send(cm.input(','))
+    const doorAhead = a.kind === 'door-closed' || (a.kind === 'feature' && a.feature.type === 'door' && a.feature.state === 'open')
+    // the chooser's first choice, standing on a pile beside a door, is the door (bindings.ts `hasInteractionChoice`)
+    if ((u.kind === 'item' || (u.kind === 'feature' && u.items)) && !(alt === false && doorAhead)) return this.send(cm.input(','))
     if (a.kind === 'feature' && a.feature.type === 'door' && a.feature.state === 'open') return this.closeAhead()
     // moving into a closed door opens it without entering: the one "step" A keeps
     if (a.kind === 'door-closed') return this.step(0)

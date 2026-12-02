@@ -85,6 +85,11 @@ describe('classification', () => {
   it('needs two of three signals', () => {
     expect(classifyFeature('DNGN_STONE_STAIRS_DOWN', '>', 13)).toEqual({ type: 'stairs', dir: 'down' })
     expect(classifyFeature('DNGN_STONE_STAIRS_DOWN', '.', 1)?.type).toBe('stairs')
+    // underfoot the glyph is `@`: the name and the minimap must agree, for a branch's own stairs too
+    for (const kind of ['STONE', 'METAL', 'SHOALS', 'SLIMY', 'ZOT', 'SEALED', 'ONE_WAY']) {
+      expect(classifyFeature(`DNGN_${kind}_STAIRS_DOWN`, '@', 13), kind).toEqual({ type: 'stairs', dir: 'down' })
+      expect(classifyFeature(`DNGN_${kind}_STAIRS_UP`, '@', 12), kind).toEqual({ type: 'stairs', dir: 'up' })
+    }
     expect(classifyFeature('DNGN_CLOSED_DOOR', '+', 5)).toEqual({ type: 'door', state: 'closed' })
     expect(classifyFeature('DNGN_ENTER_SHOP', undefined, 15)?.type).toBe('shop')
     expect(classifyFeature('DNGN_ALTAR_ZIN', '_', 15)).toEqual({ type: 'altar', god: 'zin' })

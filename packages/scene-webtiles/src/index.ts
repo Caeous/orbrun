@@ -142,8 +142,10 @@ export function classifyFeature(name: string | undefined, glyph: string | undefi
   const votes: { feature: Feature; from: 'name' | 'glyph' | 'mf' }[] = []
   // name
   if (/^DNGN_EXIT_DUNGEON$/.test(n)) votes.push({ feature: { type: 'stairs', dir: 'up', exit: true }, from: 'name' })
-  else if (/^DNGN_STONE_STAIRS_DOWN/.test(n)) votes.push({ feature: { type: 'stairs', dir: 'down' }, from: 'name' })
-  else if (/^DNGN_STONE_STAIRS_UP/.test(n)) votes.push({ feature: { type: 'stairs', dir: 'up' }, from: 'name' })
+  // every branch dresses its stairs (tileinfo-feat: STONE, METAL, SHOALS, SLIMY, ZOT, SEALED, ONE_WAY); underfoot,
+  // where the glyph is `@`, a name that missed one left the stair a single vote and no Ascend or Descend
+  else if (/^DNGN_[A-Z_]*STAIRS_DOWN/.test(n)) votes.push({ feature: { type: 'stairs', dir: 'down' }, from: 'name' })
+  else if (/^DNGN_[A-Z_]*STAIRS_UP/.test(n)) votes.push({ feature: { type: 'stairs', dir: 'up' }, from: 'name' })
   else if (/^DNGN_ESCAPE_HATCH_DOWN|^DNGN_TRAP_SHAFT/.test(n)) votes.push({ feature: { type: 'hatch', dir: 'down' }, from: 'name' })
   else if (/^DNGN_ESCAPE_HATCH_UP/.test(n)) votes.push({ feature: { type: 'hatch', dir: 'up' }, from: 'name' })
   else if (/^DNGN_ENTER_SHOP|^DNGN_.*SHOP/.test(n) || /^SHOP_/.test(n)) votes.push({ feature: { type: 'shop' }, from: 'name' })
