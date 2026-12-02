@@ -764,10 +764,21 @@ const TOUCH_EXTRAS: Record<TouchExtra, TouchIcon & { label: string; seq: KeyOrTe
   skills: { label: 'Skills', icon: 'CMD_DISPLAY_SKILLS', seq: [{ text: 'm' }] },
 }
 
-/** An extra's word, picture and keys here (`TouchExtra`). */
+/**
+ * An extra's word, picture and keys here (`TouchExtra`). Exclude follows
+ * crawl's own cycle on an exclusion's centre (exclude.cc
+ * `cycle_exclude_radius`): a wide one shrinks to its cell (`e`), and a
+ * one-cell or a gate's comes off. On the player, where an exclusion is
+ * seldom wanted, with any marked on the level it clears them all instead
+ * (Ctrl-E, CMD_MAP_CLEAR_EXCLUDES), as Y there is the overview.
+ */
 function touchExtraFace(id: TouchExtra, ctx: Context): TouchIcon & { label: string; seq: KeyOrText[]; inMap?: boolean } {
   const extra = TOUCH_EXTRAS[id]
-  return id === 'exclude' && ctx.mapCursorExcluded ? { ...extra, label: 'Unexclude', seq: UNEXCLUDE } : extra
+  if (id !== 'exclude') return extra
+  if (ctx.mapCursorExclusion === 'wide') return { ...extra, label: 'Exclude tile', seq: [{ text: 'e' }] }
+  if (ctx.mapCursorExcluded) return { ...extra, label: 'Unexclude', seq: UNEXCLUDE }
+  if (ctx.mapCursorHome && ctx.levelExcluded) return { ...extra, label: 'Clear all', icon: 'CMD_MAP_CLEAR_EXCLUDES', seq: [{ key: 5 }] }
+  return extra
 }
 
 /** What an extra does here (`TouchExtra`). */

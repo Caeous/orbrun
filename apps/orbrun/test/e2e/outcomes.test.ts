@@ -111,6 +111,21 @@ describe.skipIf(!builtChannels.length)('what the buttons do, on crawl', () => {
     expect(screen(g).surface).toBe('menu:actions')
   })
 
+  it('a spell crawl refuses with nothing in range: the pad is offered Cast anyway, which casts it with Z', async () => {
+    // a new Conjurer on D:1 sees nothing hostile: Magic Dart needs no target, so crawl says Z casts it anyway
+    const g = await at('actions-spells')
+    await g.press('A')
+    for (let i = 0; i < 20 && !log(g).includes('Use Z to cast anyway'); i++) await g.settle()
+    expect(log(g)).toContain('Use Z to cast anyway')
+    const offer = () => g.root.querySelector('.popup .title')?.textContent
+    for (let i = 0; i < 20 && offer() !== 'No target in range'; i++) await g.settle()
+    expect(offer()).toBe('No target in range')
+    expect(g.root.querySelector('.popup .row .label')?.textContent).toBe('Cast Magic Dart anyway')
+    await g.press('A')
+    for (let i = 0; i < 40 && g.ctx().mode !== 'targeting'; i++) await g.settle()
+    expect(g.ctx().mode, log(g)).toBe('targeting')
+  })
+
   it("the actions never leave the screen bare: the empty frame stays until crawl's menu stands in its place", async () => {
     // a Berserker's LB turns back to an empty Spells; RB turns to the abilities crawl lists
     const g = await at('actions-abilities')
@@ -329,7 +344,7 @@ describe.skipIf(!builtChannels.length)('what the buttons do, on crawl', () => {
     expect(screen(g).surface).toBe('popup:formatted-scroller')
   })
 
-  it('a finger on the level map: Exclude marks the cell under the cursor and Unexclude takes it off again (e, R 0 e), Descend goes down a level (G >), In view on the map lists what is in view', async () => {
+  it('a finger on the level map: Exclude marks the cell under the cursor, shrinks it to the tile and takes it off (e, e, R 0 e), Clear all on the player takes every one off (Ctrl-E), Descend goes down a level (G >), In view on the map lists what is in view', async () => {
     const g = await startLive({ args: FIGHTER, device: 'touch' })
     open.push(g)
     for (let i = 0; i < 5 && g.ctx().mode !== 'command'; i++) await g.raw('a')
@@ -359,10 +374,29 @@ describe.skipIf(!builtChannels.length)('what the buttons do, on crawl', () => {
     for (let i = 0; i < 20 && !g.ctx().mapCursorExcluded; i++) await g.settle()
     expect(screen(g).surface).toBe('levelmap')
     expect(g.ctx().mapCursorExcluded).toBe(true)
+    // as wide as sight first, then crawl's own cycle shrinks it to the tile, then takes it off
+    expect(g.ctx().mapCursorExclusion).toBe('wide')
+    expect(g.root.querySelector('[data-b="do:exclude"]')!.textContent).toContain('Exclude tile')
+    await press('exclude')
+    for (let i = 0; i < 20 && g.ctx().mapCursorExclusion === 'wide'; i++) await g.settle()
+    expect(g.ctx().mapCursorExclusion).toBe('tile')
     expect(g.root.querySelector('[data-b="do:exclude"]')!.textContent).toContain('Unexclude')
     await press('exclude')
     for (let i = 0; i < 20 && g.ctx().mapCursorExcluded; i++) await g.settle()
     expect(g.ctx().mapCursorExcluded).toBe(false)
+    expect(g.ctx().levelExcluded).toBeFalsy()
+    expect(screen(g).surface).toBe('levelmap')
+    // two marked, then back on the player, Clear all takes both off
+    await press('exclude')
+    await g.raw('llll')
+    await press('exclude')
+    for (let i = 0; i < 20 && !g.ctx().mapCursorExcluded; i++) await g.settle()
+    await g.raw('@')
+    for (let i = 0; i < 20 && !g.ctx().mapCursorHome; i++) await g.settle()
+    expect(g.root.querySelector('[data-b="do:exclude"]')!.textContent).toContain('Clear all')
+    await press('exclude')
+    for (let i = 0; i < 20 && g.ctx().levelExcluded; i++) await g.settle()
+    expect(g.ctx().levelExcluded).toBeFalsy()
     expect(screen(g).surface).toBe('levelmap')
     await tap('descend')
     expect(g.state().player.depth).toBe(2)

@@ -154,6 +154,21 @@ describe("the bar's own buttons, which no pad button stands for", () => {
     const on = ctx({ mode: 'levelmap', mapCursorExcluded: true })
     expect(extra(on, 'exclude')).toMatchObject({ label: 'Unexclude', icon: 'CMD_MAP_EXCLUDE_AREA', action: { kind: 'keys', label: 'Unexclude', seq: [{ text: 'R' }, { text: '0' }, { text: 'e' }] } })
   })
+  it("Exclude on a wide exclusion's centre shrinks it to the tile (e), and a one-tile or a gate's comes off", () => {
+    const wide = ctx({ mode: 'levelmap', mapCursorExcluded: true, mapCursorExclusion: 'wide' })
+    expect(extra(wide, 'exclude')).toMatchObject({ label: 'Exclude tile', action: { kind: 'keys', seq: [{ text: 'e' }] } })
+    for (const kind of ['tile', 'gate'] as const) {
+      const on = ctx({ mode: 'levelmap', mapCursorExcluded: true, mapCursorExclusion: kind })
+      expect(extra(on, 'exclude'), kind).toMatchObject({ label: 'Unexclude', action: { seq: [{ text: 'R' }, { text: '0' }, { text: 'e' }] } })
+    }
+  })
+  it('Exclude on the player, with exclusions on the level, clears them all (Ctrl-E)', () => {
+    const home = ctx({ mode: 'levelmap', mapCursorHome: true, levelExcluded: true })
+    expect(extra(home, 'exclude')).toMatchObject({ label: 'Clear all', icon: 'CMD_MAP_CLEAR_EXCLUDES', action: { kind: 'keys', seq: [{ key: 5 }] } })
+    expect(extra(home, 'exclude').action).not.toHaveProperty('keepsMap')
+    expect(extra(ctx({ mode: 'levelmap', mapCursorHome: true }), 'exclude')).toMatchObject({ label: 'Exclude' })
+    expect(extra(ctx({ mode: 'levelmap', levelExcluded: true }), 'exclude')).toMatchObject({ label: 'Exclude' })
+  })
   it('only the map and the level map have them', () => {
     for (const c of [ctx({ mode: 'more', moreText: '--more--' }), ctx({ mode: 'targeting', hostilesInView: 1 }), menu({})]) expect(touchLabels(barLabels(c), c).some((l) => isExtraButton(l.button))).toBe(false)
   })
