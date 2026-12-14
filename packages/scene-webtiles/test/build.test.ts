@@ -128,6 +128,21 @@ describe('classification', () => {
     // portal exits (PORTAL_EXIT: DCHAR_ARCH, MF_PORTAL) stay portals
     expect(classifyFeature('DNGN_EXIT_ABYSS', '@', 23)).toEqual({ type: 'portal' })
   })
+  it('a gate that leads back out is an exit, which crawl leaves by with <', () => {
+    // tilepick.cc: DNGN_EXIT_ZOT wears RETURN_ZOT, the hells' exits RETURN_VESTIBULE, a bazaar's and a ziggurat's the plain PORTAL
+    for (const name of ['DNGN_RETURN_ZOT', 'DNGN_RETURN_VESTIBULE', 'DNGN_RETURN_HELL', 'DNGN_EXIT_SEWER', 'DNGN_EXIT_CRUCIBLE', 'DNGN_PORTAL']) {
+      expect(classifyFeature(name, '@', 23), name).toEqual({ type: 'portal', exit: true })
+    }
+    // the ways in, and the two exits crawl takes with > (terrain.cc feat_stair_direction)
+    for (const name of ['DNGN_ENTER_ZOT_OPEN', 'DNGN_PORTAL_WIZARD_LAB', 'DNGN_ENTER_ABYSS', 'DNGN_EXIT_ABYSS', 'DNGN_EXIT_PANDEMONIUM', 'DNGN_TRANSIT_PANDEMONIUM']) {
+      expect(classifyFeature(name, '@', 23), name).toEqual({ type: 'portal' })
+    }
+  })
+  it("a shop in a vault's own art is a shop: the Crypt's Gilded Reliquary", () => {
+    // crypt.des tiles its shop `dngn_gilded_reliquary`; underfoot only the name votes (MF_FEATURE says nothing)
+    expect(classifyFeature('DNGN_GILDED_RELIQUARY', '@', 15)).toEqual({ type: 'shop' })
+    expect(stanceFor('DNGN_GILDED_RELIQUARY', classifyFeature('DNGN_GILDED_RELIQUARY', '@', 15))).toBe('upright')
+  })
   it('chooses stances', () => {
     // a way up stands; a way down lies in the floor, a block like a corpse
     expect(stanceFor('DNGN_STONE_STAIRS_DOWN', { type: 'stairs', dir: 'down' })).toBe('lying')

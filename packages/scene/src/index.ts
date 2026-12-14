@@ -95,7 +95,12 @@ export type Feature =
   | { type: 'altar'; god?: string }
   | { type: 'shop' }
   | { type: 'fountain'; kind: string }
-  | { type: 'portal' }
+  /**
+   * `exit`: a gate that leads back out (feature-data.h PORTAL_EXIT: the way
+   * out of Zot, a hell, a bazaar). crawl leaves by one with `<` and refuses
+   * `>` ("You can't go down here!", terrain.cc `feat_stair_direction`).
+   */
+  | { type: 'portal'; exit?: boolean }
   | { type: 'transporter' }
   | { type: 'trap'; kind?: string }
   | { type: 'other'; name: string }

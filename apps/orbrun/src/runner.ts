@@ -1,4 +1,4 @@
-import { cm, Keys, MouseMode, MSGCH, type ClientMessage } from '@orbrun/webtiles'
+import { cm, formattedStringToText, Keys, MouseMode, MSGCH, type ClientMessage } from '@orbrun/webtiles'
 import { DIR8_DX, DIR8_DY, dirFromDelta, rotateDir, type Dir8 } from '@orbrun/scene'
 import type { Session } from './session'
 import type { CameraController } from './camera'
@@ -57,6 +57,9 @@ export function stepIsOurs(last: LastStep | null, dx: number, dy: number, now: n
   if (Math.abs(dx) > 1 || Math.abs(dy) > 1) return false
   return dirFromDelta(dx, dy) === last.dir
 }
+
+/** main.cc `_can_take_stairs`: the key was the wrong one for what is underfoot */
+const WRONG_WAY_RE = /^You can't go (down|up) here!/
 
 export interface RunnerHooks {
   context(): Context
@@ -649,7 +652,8 @@ export class Runner {
         return this.send(cm.input(f.dir === 'down' ? '>' : '<'))
       }
       // altars: DCSS 0.29+ converts with '>' (there is no pray command)
-      if (f.type === 'portal' || f.type === 'shop' || f.type === 'transporter' || f.type === 'altar') return this.send(cm.input('>'))
+      if (f.type === 'portal') return this.takeGate(f.exit ? '<' : '>')
+      if (f.type === 'shop' || f.type === 'transporter' || f.type === 'altar') return this.send(cm.input('>'))
     }
     const doorAhead = a.kind === 'door-closed' || (a.kind === 'feature' && a.feature.type === 'door' && a.feature.state === 'open')
     // the chooser's first choice, standing on a pile beside a door, is the door (bindings.ts `hasInteractionChoice`)
@@ -697,6 +701,38 @@ export class Runner {
     this.abortSequence()
     this.sequence = { steps: [], abort: finish }
     this.send(cm.input('C'))
+  }
+
+  /**
+   * Take the gate underfoot. crawl enters one with `>` and leaves by one with
+   * `<` (terrain.cc `feat_stair_direction`), and refuses the other key with
+   * "You can't go down here!" (main.cc `_can_take_stairs`), which costs no
+   * turn. The art says which most of the time (scene-webtiles `PORTAL_EXIT`),
+   * but not always: an ice cave and a wizard's laboratory leave by their
+   * entrance's art. So a refusal of the first key sends the other, once.
+   */
+  private takeGate(key: '<' | '>') {
+    const heard = this.session.state.rev.messages
+    let done = false
+    const finish = () => {
+      done = true
+      unsub()
+      clearTimeout(timer)
+      this.sequence = null
+    }
+    const timer = setTimeout(finish, 1500)
+    const unsub = this.session.on((e) => {
+      if (done || e.type !== 'state') return
+      const st = this.session.state
+      if (st.rev.messages === heard) return
+      // whatever crawl said first ends the wait: its refusal, or the gate's own answer
+      finish()
+      const last = st.messages.lines.at(-1)
+      if (last && WRONG_WAY_RE.test(formattedStringToText(last.text)) && this.hooks.context().mode === 'command') this.send(cm.input(key === '>' ? '<' : '>'))
+    })
+    this.abortSequence()
+    this.sequence = { steps: [], abort: finish }
+    this.send(cm.input(key))
   }
 
   /**

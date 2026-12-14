@@ -127,6 +127,17 @@ function word(w: FlagWord | number | number[] | undefined): number {
 }
 
 /**
+ * The gates that lead back out, by their art (tilepick.cc `tileidx_feature_base`):
+ * `EXIT_` and `RETURN` tiles, and the plain portal a ziggurat, a bazaar and
+ * a trove leave by. crawl takes those with `<` (terrain.cc
+ * `feat_stair_direction`: `feat_is_portal_exit`), all but the ways out of the
+ * Abyss and Pandemonium, which it takes with `>` as it does every way in. An
+ * ice cave and a wizard's laboratory leave by their entrance's art, which
+ * says neither (the runner tries the other key when crawl refuses the first).
+ */
+const PORTAL_EXIT = /^DNGN_RETURN|^DNGN_EXIT_(?!ABYSS|PANDEMONIUM|THROUGH_ABYSS)|^DNGN_PORTAL$/
+
+/**
  * Feature classification from name, glyph, and minimap category. Two of three
  * must agree. Under the player only two signals exist: the server sends the
  * screen glyph, `@` on the player's own cell (tileweb.cc `_send_cell`, `g`),
@@ -148,7 +159,8 @@ export function classifyFeature(name: string | undefined, glyph: string | undefi
   else if (/^DNGN_[A-Z_]*STAIRS_UP/.test(n)) votes.push({ feature: { type: 'stairs', dir: 'up' }, from: 'name' })
   else if (/^DNGN_ESCAPE_HATCH_DOWN|^DNGN_TRAP_SHAFT/.test(n)) votes.push({ feature: { type: 'hatch', dir: 'down' }, from: 'name' })
   else if (/^DNGN_ESCAPE_HATCH_UP/.test(n)) votes.push({ feature: { type: 'hatch', dir: 'up' }, from: 'name' })
-  else if (/^DNGN_ENTER_SHOP|^DNGN_.*SHOP/.test(n) || /^SHOP_/.test(n)) votes.push({ feature: { type: 'shop' }, from: 'name' })
+  // a vault may dress its shop in art of its own: the Crypt's Gilded Reliquary (crypt.des, `dngn_gilded_reliquary`)
+  else if (/^DNGN_ENTER_SHOP|^DNGN_.*SHOP|^DNGN_GILDED_RELIQUARY/.test(n) || /^SHOP_/.test(n)) votes.push({ feature: { type: 'shop' }, from: 'name' })
   else if (/^DNGN_ALTAR_/.test(n)) votes.push({ feature: { type: 'altar', god: n.replace(/^DNGN_ALTAR_/, '').toLowerCase() }, from: 'name' })
   else if (/FOUNTAIN/.test(n)) votes.push({ feature: { type: 'fountain', kind: n.replace(/^DNGN_/, '').toLowerCase() }, from: 'name' })
   else if (/^DNGN_TRANSPORTER$|^DNGN_TRANSPORTER_/.test(n) && !/LANDING/.test(n)) votes.push({ feature: { type: 'transporter' }, from: 'name' })
@@ -159,8 +171,8 @@ export function classifyFeature(name: string | undefined, glyph: string | undefi
   // a door in a row of doors wears a piece of gate art (tilepick.cc `door_connect`); a broken one hangs open
   else if (/^DNGN_V?GATE_/.test(n))
     votes.push({ feature: { type: 'door', state: /_CLOSED_/.test(n) ? 'closed' : /_RUNED_/.test(n) ? 'runed' : /_SEALED_/.test(n) ? 'sealed' : 'open' }, from: 'name' })
-  else if (/^DNGN_ENTER_|^DNGN_RETURN_|^DNGN_EXIT_|^DNGN_PORTAL|^DNGN_ABYSSAL_STAIR|^DNGN_TRANSIT|^DNGN_ENTRANCE/.test(n))
-    votes.push({ feature: { type: 'portal' }, from: 'name' })
+  else if (/^DNGN_ENTER_|^DNGN_RETURN|^DNGN_EXIT_|^DNGN_PORTAL|^DNGN_ABYSSAL_STAIR|^DNGN_TRANSIT|^DNGN_ENTRANCE/.test(n))
+    votes.push({ feature: PORTAL_EXIT.test(n) ? { type: 'portal', exit: true } : { type: 'portal' }, from: 'name' })
   else if (n) votes.push({ feature: { type: 'other', name: n.replace(/^DNGN_/, '').toLowerCase() }, from: 'name' })
   // glyph
   if (glyph === '>') votes.push({ feature: { type: 'stairs', dir: 'down' }, from: 'glyph' })

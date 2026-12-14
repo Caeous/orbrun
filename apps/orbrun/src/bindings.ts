@@ -5,7 +5,7 @@ import { DEFAULT_YESNO, LOG_DEFAULT_COLOUR, isFocusMode, type Context, type Menu
 import { escapeHtml } from './dom'
 import type { FocusOp } from './focus'
 import { menuHasSections, moreSwitchKeycode } from './menu-nav'
-import { SWAP_WEAPONS, SWAP_WEAPONS_KEY } from './pack-tabs'
+import { DROP_ITEMS, DROP_ITEMS_KEY, SWAP_WEAPONS, SWAP_WEAPONS_KEY } from './pack-tabs'
 import type { TouchGlyph } from './touch-glyphs'
 import ACTION_TILES from '../data/action-tiles.json'
 
@@ -171,8 +171,11 @@ function menuTable(m: MenuContext | undefined, ctx: Context): Partial<Record<But
     if (EXAMINING_MENUS.has(m.menu.tag)) t.X = { kind: 'menu', op: 'examine' }
     return { ...t, LB: { kind: 'ui', op: 'actionTab', arg: -1 }, RB: { kind: 'ui', op: 'actionTab', arg: 1 } }
   }
-  // the pack swaps weapons on Y, over its help (pack-tabs.ts)
-  if (m.pack) t.Y = SWAP_WEAPONS
+  // the pack swaps weapons on Y, over its help, and Start turns it into the drop menu, whose Start drops (pack-tabs.ts)
+  if (m.pack) {
+    t.Y = SWAP_WEAPONS
+    t.START = DROP_ITEMS
+  }
   // the travel menu's other list (the branches, the waypoints), in the title's words
   if (m.listSwitch) t.Y = k(m.listSwitch.key, m.listSwitch.label)
   // the hovered row, described where it stands (the spell, ability and item menus' "[?] toggle ... description"
@@ -877,6 +880,8 @@ const SWITCH_OVERFLOW: readonly TouchCell[] = ['spare', 'explore', 'fight', 'gea
  * footer has not printed them.
  */
 const SHOP_HOME: Readonly<Partial<Record<Button | SwitchButton, TouchCell>>> = { 'key:!': 'examine', X: 'examine', 'key:/': 'spare', R3: 'spare', Y: 'gear', START: 'actions', LT: 'explore' }
+/** the pack: Swap weapons keeps the cell over Select it has always had, and Drop items, used less, the one above it */
+const PACK_HOME: Readonly<Partial<Record<Button | SwitchButton, TouchCell>>> = { Y: 'gear', START: 'actions' }
 /** the switches that are an anchor's already, by keycode: Esc is Esc, and Enter is the menu's accept or its verb */
 const ANCHOR_SWITCHES = new Set<number>([Keys.ESC, Keys.ENTER])
 
@@ -955,7 +960,7 @@ export function touchLabels(labels: readonly BindingLabel[], ctx: Context, panel
     out.push({ button: `key:${sw.key}`, label: caption, action: { kind: 'keys', label: words, seq: [code ? { key: code } : { text: sw.key }] }, contextual: true, ...picture, ...(choices ? { labelHtml: choices.html, choices: true } : {}), ...(lit ? { lit } : {}), ...(bare ? { bare } : {}), ...(idle ? { idle } : {}), cell })
   }
   // a screen laid out as its footer is (SHOP_HOME) has its switches and buttons where the footer puts them
-  const screenHome = ctx.menu?.shop ? SHOP_HOME : {}
+  const screenHome = ctx.menu?.shop ? SHOP_HOME : ctx.menu?.pack ? PACK_HOME : {}
   const homed = new Set(Object.values(screenHome))
   const unhomed = switches.filter((sw) => {
     const cell = screenHome[`key:${sw.key}`]
@@ -1262,6 +1267,7 @@ const KEY_ICONS: Record<string, TouchIcon> = {
   v: LOOK,
   ',': ours('all'),
   [SWAP_WEAPONS_KEY]: ours('swap'),
+  [DROP_ITEMS_KEY]: { icon: 'CMD_DROP' },
   t: ours('shout'),
   ')': QUIVER,
   '(': QUIVER,
@@ -1735,6 +1741,8 @@ export function contextualLabel(ctx: Context, alt = false): string {
     // This will make you lose the game!" (main.cc _prompt_stairs), so the prompt says what it is, not Ascend
     if (f.type === 'stairs' && f.exit) return 'Leave dungeon'
     if (f.type === 'stairs' || f.type === 'hatch') return f.dir === 'down' ? 'Descend' : 'Ascend'
+    // a gate that leads back out (Zot's, a bazaar's) is left, not entered
+    if (f.type === 'portal' && f.exit) return 'Leave'
     if (f.type === 'portal' || f.type === 'transporter') return 'Enter'
     // the shop as the tile names it ("weapon shop"): the server never sends the shopkeeper's own name for a square
     if (f.type === 'shop') return sentenceCase(u.label)

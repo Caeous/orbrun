@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest'
 import { Keys, initialState, reduce, type ClientMessage, type GameState, type MenuState } from '@orbrun/webtiles'
 import { isPack, neighbour, openPackKeys, packRows, packStrip, turnKeys } from '../src/pack-tabs'
-import { barLabels, bindingTable } from '../src/bindings'
+import { barLabels, bindingTable, touchLabels } from '../src/bindings'
 import { deriveContext } from '../src/context'
 import { Overlays } from '../src/overlays'
 
@@ -128,6 +128,17 @@ describe('the bumpers in the pack', () => {
     const c = packCtx(TITLES.potions)
     expect(bindingTable(c).Y).toMatchObject({ kind: 'keys', seq: [{ key: 27 }, { text: "'" }] })
     expect(Object.fromEntries(barLabels(c).map((l) => [l.button, l.label])).Y).toBe('Swap weapons')
+  })
+
+  it("turn into crawl's drop menu on Start, where rows are marked and Start drops them", () => {
+    const c = packCtx(TITLES.gear)
+    expect(bindingTable(c).START).toMatchObject({ kind: 'keys', seq: [{ key: 27 }, { text: 'd' }] })
+    expect(Object.fromEntries(barLabels(c).map((l) => [l.button, l.label])).START).toBe('Drop items')
+    // a finger has the button too, in crawl's own drop art
+    const touch = touchLabels(barLabels(c), c)
+    expect(touch.find((l) => l.button === 'START')).toMatchObject({ label: 'Drop items', icon: 'CMD_DROP', cell: 'actions' })
+    // Swap weapons, used more, stays over Select where it was
+    expect(touch.find((l) => l.button === 'Y')).toMatchObject({ label: 'Swap weapons', cell: 'gear' })
   })
 
   it('leave the sections to the triggers', () => {

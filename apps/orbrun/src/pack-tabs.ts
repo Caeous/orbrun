@@ -23,6 +23,15 @@ import type { Action, KeyOrText } from './bindings'
 export const SWAP_WEAPONS_KEY = "'"
 export const SWAP_WEAPONS: Action = { kind: 'keys', label: 'Swap weapons', seq: [{ key: 27 }, { text: SWAP_WEAPONS_KEY }], contextual: true }
 
+/**
+ * Start in the pack: crawl's drop menu (`d`, invent.cc `prompt_invent_items`),
+ * the pack again with rows to mark, so several things are dropped at once: A
+ * (or a tap) marks a row, and Start, which opened it, drops what is marked.
+ * Dropping a row from its describe screen puts the pack away each time.
+ */
+export const DROP_ITEMS_KEY = 'd'
+export const DROP_ITEMS: Action = { kind: 'keys', label: 'Drop items', seq: [{ key: 27 }, { text: DROP_ITEMS_KEY }], contextual: true }
+
 export interface PackTab {
   /** the page, whatever its label says (the Gear tab's count changes) */
   id: string
