@@ -2,6 +2,12 @@
 
 Notable changes to Orbrun, newest first.
 
+## 0.3.8 — 2026-12-15
+
+- Drop several items at once from the pack, with Drop items.
+- Leave Zot, the Hells and portal vaults by their way out.
+- Enter the Crypt's Gilded Reliquary.
+
 ## 0.3.7 — 2026-12-02
 
 - Exclude a single tile, or clear every exclusion, from the level map.
